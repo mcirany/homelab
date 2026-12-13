@@ -57,7 +57,15 @@ name: portabase
 working_dir: apps/portabase
 destroy: false
 ---
-# Agent Portabase : exécute les sauvegardes (postgres de silo et sure, données d'Actual).
+# SparkyFitness : nutrition et sport (fitness.cineplex.fr).
+# Avant portabase-agent : l'agent rejoint le réseau sparkyfitness_default créé par ce projet.
+name: sparkyfitness
+working_dir: apps/sparkyfitness
+environment:
+  SPARKYFITNESS_HOST_DIR: /opt/apps/sparkyfitness
+destroy: false
+---
+# Agent Portabase : exécute les sauvegardes (postgres de silo, sure et sparkyfitness, données d'Actual).
 name: portabase-agent
 working_dir: apps/portabase-agent
 environment:

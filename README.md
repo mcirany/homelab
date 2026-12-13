@@ -29,6 +29,10 @@ interroge le repo toutes les 3 minutes.
 │   ├── silo/
 │   │   ├── compose.yml
 │   │   └── secrets.enc.env   # mots de passe postgres / SECRET_KEY, chiffrés SOPS
+│   ├── sparkyfitness/        # SparkyFitness, nutrition et sport (fitness.cineplex.fr)
+│   │   ├── compose.yml
+│   │   ├── secrets.env.example
+│   │   └── secrets.enc.env   # mots de passe postgres / clés de chiffrement, chiffrés SOPS
 │   ├── sure/
 │   │   ├── compose.yml
 │   │   └── secrets.enc.env   # mot de passe postgres / SECRET_KEY_BASE, chiffrés SOPS
@@ -153,7 +157,8 @@ dans la [doc officielle](https://portabase.io/docs/installation/docker) :
 
 - `apps/portabase` : le dashboard et son postgres, sur `https://portabase.cineplex.fr`.
 - `apps/portabase-agent` : l'agent, qui lit les bases et envoie les sauvegardes. Il est relié
-  aux réseaux `silo_default` et `sure_default` et monte le dossier de données d'Actual.
+  aux réseaux `silo_default`, `sure_default` et `sparkyfitness_default` et monte le dossier
+  de données d'Actual.
 
 Mise en service (une seule fois) :
 
@@ -174,6 +179,7 @@ Mise en service (une seule fois) :
    |---|---|---|---|---|---|
    | silo | `postgres` | 5432 | `silo` | `silo` | `sops decrypt apps/silo/secrets.enc.env` |
    | sure | `db` | 5432 | `sure_production` | `sure` | `sops decrypt apps/sure/secrets.enc.env` |
+   | sparkyfitness | `sparkyfitness-db` | 5432 | `sparkyfitness_db` | `sparky` | `sops decrypt apps/sparkyfitness/secrets.enc.env` |
 
    Actual Budget (dossier `/opt/apps/actual/data`, monté dans l'agent sur `/sqlite-data/actual`) :
 
@@ -191,6 +197,32 @@ volume ou son dossier (SQLite, fichiers) dans `apps/portabase-agent/compose.yml`
 déclarer dans le dashboard. Happyplex n'est pas couvert par Portabase (il fait ses propres
 sauvegardes quotidiennes dans son volume). Tracearr n'est pas couvert non plus : son
 postgres est embarqué dans le conteneur et n'écoute pas sur le réseau.
+
+## SparkyFitness
+
+[SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness) sur srvfr01, `https://fitness.cineplex.fr`.
+Les secrets de `apps/sparkyfitness/secrets.enc.env` sont générés aléatoirement : rien à saisir.
+
+Mise en service (une seule fois) :
+
+1. Créer l'enregistrement DNS `fitness.cineplex.fr` vers srvfr01.
+2. Sur srvfr01, créer les dossiers de données (`create_host_path: false`) :
+
+   ```sh
+   sudo mkdir -p /opt/apps/sparkyfitness/{postgres,backup,uploads}
+   sudo chown 1000:1000 /opt/apps/sparkyfitness/{backup,uploads}
+   ```
+3. Pousser : doco-cd déploie l'app, puis l'agent Portabase (relié au réseau `sparkyfitness_default`).
+4. Ouvrir `https://fitness.cineplex.fr` et s'inscrire tout de suite : le premier compte
+   devient administrateur.
+5. Fermer les inscriptions : `SPARKY_FITNESS_DISABLE_SIGNUP: "true"` dans
+   `apps/sparkyfitness/compose.yml`, puis commit et push.
+6. Déclarer la base dans le dashboard Portabase (voir le tableau de la section Sauvegardes).
+   Les uploads (`/opt/apps/sparkyfitness/uploads`) ne sont pas couverts par Portabase.
+
+`BETTER_AUTH_SECRET` ne doit plus changer : sinon toutes les sessions sont perdues et les
+comptes en 2FA sont bloqués. Frontend et serveur ont toujours la même version : Renovate les
+met à jour dans une seule PR (groupe `sparkyfitness`).
 
 ## Mises à jour des images (Renovate)
 

@@ -9,9 +9,10 @@
 #
 # Sources à sauvegarder : toutes déclarées dans le dashboard (page de l'agent > Add
 # database), rien dans le repo (pas de databases.json, ni mot de passe).
-# - PostgreSQL de silo et de sure :
+# - PostgreSQL de silo, sure et sparkyfitness :
 #     silo : hôte postgres, port 5432, base silo, utilisateur silo
 #     sure : hôte db, port 5432, base sure_production, utilisateur sure
+#     sparkyfitness : hôte sparkyfitness-db, port 5432, base sparkyfitness_db, utilisateur sparky
 # - Actual Budget : dossier de données monté dans /sqlite-data/actual
 #     type Files  : chemin /sqlite-data/actual (tout : comptes et budgets)
 #     type SQLite : chemin /sqlite-data/actual/server-files/account.sqlite (comptes seuls)
@@ -50,6 +51,7 @@ services:
       - default
       - silo
       - sure
+      - sparkyfitness
 
 volumes:
   agent-data:
@@ -61,4 +63,7 @@ networks:
     external: true
   sure:
     name: sure_default
+    external: true
+  sparkyfitness:
+    name: sparkyfitness_default
     external: true

@@ -74,6 +74,15 @@
         "ghcr.io/we-promise/sure"
       ],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "SparkyFitness : frontend et serveur toujours à la même version vX.Y.Z (une seule PR), pas de latest ni dev",
+      "matchPackageNames": [
+        "codewithcj/sparkyfitness",
+        "codewithcj/sparkyfitness_server"
+      ],
+      "groupName": "sparkyfitness",
+      "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
     }
   ]
 }

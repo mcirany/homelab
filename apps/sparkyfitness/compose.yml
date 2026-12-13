@@ -1,0 +1,107 @@
+# SparkyFitness : suivi nutrition / exercice / poids, exposé par traefik sur fitness.cineplex.fr.
+# Adapté de https://github.com/CodeWithCJ/SparkyFitness/blob/main/docker/docker-compose.prod.yml
+# (sans publication de port ni service garmin : TLS terminé par traefik).
+# Secrets (mots de passe postgres, SPARKY_FITNESS_API_ENCRYPTION_KEY, BETTER_AUTH_SECRET) dans
+# secrets.enc.env, chiffré SOPS. BETTER_AUTH_SECRET ne doit plus changer : sinon tout le monde
+# est déconnecté et les comptes en 2FA sont bloqués.
+# Le nom de projet "sparkyfitness" doit rester inchangé : l'agent Portabase rejoint le réseau
+# sparkyfitness_default pour sauvegarder la base (hôte sparkyfitness-db).
+# Noms de services repris de l'officiel : le frontend (nginx) joint le serveur par
+# "sparkyfitness-server", et le serveur la base par "sparkyfitness-db".
+
+x-host-path: &host-path
+  type: bind
+  bind:
+    # Erreur si le dossier n'existe pas, au lieu de démarrer sur un dossier vide
+    create_host_path: false
+
+x-db-env: &db_env
+  # Lus seulement à l'initialisation de la base : les changer ensuite casse la connexion
+  # (il faut alors un ALTER USER dans postgres)
+  SPARKY_FITNESS_DB_NAME: sparkyfitness_db
+  SPARKY_FITNESS_DB_USER: sparky
+
+services:
+  sparkyfitness-db:
+    image: postgres:18.3-alpine
+    restart: unless-stopped
+    # POSTGRES_PASSWORD (même valeur que SPARKY_FITNESS_DB_PASSWORD)
+    env_file: secrets.enc.env
+    environment:
+      POSTGRES_DB: sparkyfitness_db
+      POSTGRES_USER: sparky
+    volumes:
+      # Image pg18 : on monte /var/lib/postgresql (les données sont dans 18/docker)
+      - <<: *host-path
+        source: ${SPARKYFITNESS_HOST_DIR:?SPARKYFITNESS_HOST_DIR non défini}/postgres
+        target: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sparky -d sparkyfitness_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  sparkyfitness-server:
+    # Tags vX.Y.Z, même version que le frontend (groupés dans renovate.json)
+    image: codewithcj/sparkyfitness_server:v1.13.2
+    restart: unless-stopped
+    stop_grace_period: 20s
+    env_file: secrets.enc.env
+    environment:
+      <<: *db_env
+      SPARKY_FITNESS_DB_HOST: sparkyfitness-db
+      SPARKY_FITNESS_DB_PORT: "5432"
+      SPARKY_FITNESS_APP_DB_USER: sparky_app
+      # URL publique : sert au CORS et aux cookies
+      SPARKY_FITNESS_FRONTEND_URL: https://fitness.cineplex.fr
+      NODE_ENV: production
+      TZ: Europe/Paris
+      SPARKY_FITNESS_LOG_LEVEL: ERROR
+      # Sans SPARKY_FITNESS_ADMIN_EMAIL, le premier compte inscrit devient admin.
+      # Une fois ce compte créé : passer à "true" (instance privée) et committer.
+      SPARKY_FITNESS_DISABLE_SIGNUP: "false"
+      # traefik puis le nginx du frontend devant le serveur : 2 proxys de confiance
+      SPARKY_FITNESS_TRUSTED_PROXY_HOPS: "2"
+      PUID: "1000"
+      GUID: "1000"
+    volumes:
+      # Chemins absolus sur l'hôte, hors du clone git (sinon perdu au redéploiement)
+      - <<: *host-path
+        source: ${SPARKYFITNESS_HOST_DIR:?SPARKYFITNESS_HOST_DIR non défini}/backup
+        target: /app/SparkyFitnessServer/backup
+      - <<: *host-path
+        source: ${SPARKYFITNESS_HOST_DIR:?SPARKYFITNESS_HOST_DIR non défini}/uploads
+        target: /app/SparkyFitnessServer/uploads
+    depends_on:
+      sparkyfitness-db:
+        condition: service_healthy
+
+  sparkyfitness-frontend:
+    image: codewithcj/sparkyfitness:v1.13.2
+    restart: unless-stopped
+    environment:
+      SPARKY_FITNESS_FRONTEND_URL: https://fitness.cineplex.fr
+      SPARKY_FITNESS_SERVER_HOST: sparkyfitness-server
+      SPARKY_FITNESS_SERVER_PORT: "3010"
+      NGINX_RATE_LIMIT: 5r/s
+      PUID: "1000"
+      GUID: "1000"
+    depends_on:
+      - sparkyfitness-server
+    networks:
+      - default
+      - traefik_proxy
+    labels:
+      - "traefik.enable=true"
+      # Nom réel du réseau créé par le projet traefik
+      - "traefik.docker.network=traefik_proxy"
+      - "traefik.http.routers.sparkyfitness.rule=Host(`fitness.cineplex.fr`)"
+      - "traefik.http.routers.sparkyfitness.entrypoints=websecure"
+      - "traefik.http.routers.sparkyfitness.tls=true"
+      - "traefik.http.routers.sparkyfitness.tls.certresolver=ovh-resolver"
+      - "traefik.http.services.sparkyfitness-service.loadbalancer.server.port=80"
+
+networks:
+  traefik_proxy:
+    external: true
