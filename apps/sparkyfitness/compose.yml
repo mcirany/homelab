@@ -58,9 +58,9 @@ services:
       NODE_ENV: production
       TZ: Europe/Paris
       SPARKY_FITNESS_LOG_LEVEL: ERROR
-      # Sans SPARKY_FITNESS_ADMIN_EMAIL, le premier compte inscrit devient admin.
-      # Une fois ce compte créé : passer à "true" (instance privée) et committer.
-      SPARKY_FITNESS_DISABLE_SIGNUP: "false"
+      # Instance privée : inscriptions fermées (le compte admin est le premier inscrit).
+      # Repasser temporairement à "false" pour créer un nouveau compte.
+      SPARKY_FITNESS_DISABLE_SIGNUP: "true"
       # traefik puis le nginx du frontend devant le serveur : 2 proxys de confiance
       SPARKY_FITNESS_TRUSTED_PROXY_HOPS: "2"
       PUID: "1000"
