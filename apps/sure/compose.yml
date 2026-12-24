@@ -24,7 +24,7 @@ x-rails-env: &rails_env
 
 services:
   web:
-    image: ghcr.io/we-promise/sure:0.7.6
+    image: ghcr.io/we-promise/sure:0.7.7
     restart: unless-stopped
     env_file: secrets.enc.env
     environment:
@@ -53,7 +53,7 @@ services:
       - "traefik.http.services.sure-service.loadbalancer.server.port=3000"
 
   worker:
-    image: ghcr.io/we-promise/sure:0.7.6
+    image: ghcr.io/we-promise/sure:0.7.7
     command: bundle exec sidekiq
     restart: unless-stopped
     env_file: secrets.enc.env
