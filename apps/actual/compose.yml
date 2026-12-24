@@ -14,7 +14,7 @@ x-host-path: &host-path
 services:
   actual:
     # Versions calendaires AA.M.P, une par mois (releases : github.com/actualbudget/actual/releases)
-    image: actualbudget/actual-server:26.11.0
+    image: actualbudget/actual-server:26.12.0
     restart: unless-stopped
     environment:
       TZ: Europe/Paris
